@@ -29,6 +29,12 @@ path   data/releases/hmm/bmes_hmm_wordhub_lattice.nxhmm
 sha256 2e2050050dd8dd541de7533c478b5e02b07251ff4ecda284eb3353fc27312dab
 ```
 
+Sync into a sibling `Nexaloid` checkout:
+
+```powershell
+python tools/sync_nxhmm_to_nexaloid.py --nexaloid-dir ..\Nexaloid
+```
+
 ## Rebuild Model
 
 ```powershell
