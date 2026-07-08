@@ -35,6 +35,17 @@ Sync into a sibling `Nexaloid` checkout:
 python tools/sync_nxhmm_to_nexaloid.py --nexaloid-dir ..\Nexaloid
 ```
 
+## Release
+
+CI verifies that the checked-in training assets can rebuild and validate the `.nxhmm` release artifact.
+
+Use the `Release HMM Artifact` workflow to publish the current `.nxhmm`, checksum, and manifest to a GitHub release. To also open a sync PR against `Nexaloid`, set:
+
+```text
+sync_repo=Nexaloid/Nexaloid
+NEXALOID_SYNC_TOKEN=<token with target repo push + PR access>
+```
+
 ## Rebuild Model
 
 ```powershell
