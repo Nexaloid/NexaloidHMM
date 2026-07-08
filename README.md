@@ -18,14 +18,15 @@ include/                Nexaloid plugin ABI header
 
 ```powershell
 python tools/check_hmm_quality.py
-python tools/export_hmm_artifact.py
-python tools/check_hmm_artifact.py
+python tools/export_nxhmm.py
+python tools/check_nxhmm.py
 ```
 
 Expected current artifact:
 
 ```text
-sha256 5876df1d7a98ac220c042d3bfb4e82a59af94f6c307b3175e2c4607df9fd0782
+path   data/releases/hmm/bmes_hmm_wordhub_lattice.nxhmm
+sha256 2e2050050dd8dd541de7533c478b5e02b07251ff4ecda284eb3353fc27312dab
 ```
 
 ## Rebuild Model
@@ -33,8 +34,8 @@ sha256 5876df1d7a98ac220c042d3bfb4e82a59af94f6c307b3175e2c4607df9fd0782
 ```powershell
 python tools/train_bmes_hmm.py --train data/tasks/unk_hmm/train_wordhub.txt --out data/tasks/unk_hmm/bmes_hmm_wordhub.json
 python tools/check_hmm_quality.py
-python tools/export_hmm_artifact.py
-python tools/check_hmm_artifact.py
+python tools/export_nxhmm.py
+python tools/check_nxhmm.py
 ```
 
 ## Optional Synthetic Data
@@ -57,5 +58,5 @@ zig build-lib -dynamic -lc --name nexaloid_plugin_hmm_lattice plugins/hmm_lattic
 Load the resulting plugin from Nexaloid with:
 
 ```json
-{"artifact":"data/releases/hmm/bmes_hmm_wordhub_lattice.json","hmm_score":-14.0}
+{"artifact":"data/releases/hmm/bmes_hmm_wordhub_lattice.nxhmm","hmm_score":-14.0}
 ```

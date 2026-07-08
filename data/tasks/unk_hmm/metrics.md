@@ -11,8 +11,8 @@ python tools\eval_bmes_hmm.py --model data\tasks\unk_hmm\bmes_hmm_wordhub.json -
 python tools\eval_bmes_hmm.py --model data\tasks\unk_hmm\bmes_hmm_wordhub.json --eval data\tasks\unk_hmm\eval_wordhub.tsv --max-failures 10
 python tools\check_bmes_hmm_model.py --model data\tasks\unk_hmm\bmes_hmm_wordhub.json
 python tools\check_hmm_quality.py
-python tools\export_hmm_artifact.py
-python tools\check_hmm_artifact.py
+python tools\export_nxhmm.py
+python tools\check_nxhmm.py
 ```
 
 Training set:
@@ -74,9 +74,9 @@ The gate now requires lattice heldout exact match, not only F1 thresholds.
 Runtime artifact:
 
 ```text
-path      data/releases/hmm/bmes_hmm_wordhub_lattice.json
-sha256    5876df1d7a98ac220c042d3bfb4e82a59af94f6c307b3175e2c4607df9fd0782
-size      336655 bytes
+path      data/releases/hmm/bmes_hmm_wordhub_lattice.nxhmm
+sha256    2e2050050dd8dd541de7533c478b5e02b07251ff4ecda284eb3353fc27312dab
+size      202217 bytes
 lexicon   10779 words
 manifest  data/releases/hmm/bmes_hmm_wordhub_lattice.manifest.json
 ```
