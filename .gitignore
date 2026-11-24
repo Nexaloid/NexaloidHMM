@@ -12,3 +12,8 @@ zig-out/
 *.pdb
 dist/
 build/
+
+# local LLM credentials
+.env
+.env.*
+!.env.example
