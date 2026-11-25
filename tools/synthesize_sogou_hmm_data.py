@@ -6,6 +6,7 @@ import os
 import random
 import re
 import urllib.request
+import uuid
 from urllib.error import HTTPError
 from pathlib import Path
 
@@ -20,6 +21,12 @@ try:  # local convenience: non-empty workspace-root .env values win
                 os.environ[_key] = _value
 except ImportError:  # pragma: no cover - python-dotenv is optional
     pass
+
+
+# Gateways such as OpenCode Go require a real client identity and a stable
+# session id; generic HTTP-library user agents are rejected.
+USER_AGENT = os.environ.get("LLM_USER_AGENT", "nexaloid-data-pipeline/1.0")
+SESSION_ID = os.environ.get("LLM_SESSION_ID") or f"ses_nexaloid_{uuid.uuid4().hex[:12]}"
 
 
 HAN_WORD = re.compile(r"^[\u3400-\u9fff]{2,10}$")
@@ -78,6 +85,8 @@ def call_deepseek(api_key: str, base_url: str, model: str, words: list[str]) -> 
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
+            "x-opencode-session": SESSION_ID,
         },
         method="POST",
     )
