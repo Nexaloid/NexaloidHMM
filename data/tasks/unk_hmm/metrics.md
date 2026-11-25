@@ -102,3 +102,38 @@ Result:
 Decision:
 
 Do not make JD/jieba teacher rows part of the default model yet. They preserve the manual badcases at low weight, but they reduce the WordHub heldout score. Keep the tool as an experiment path only.
+
+## 2026-11-25 OpenCode Go Synthetic Expansion (negative result)
+
+Second DeepSeek batch generated through the OpenCode Go gateway
+(`deepseek-v4.1-flash`), 200 target words, 184 rows written to
+`synth_sogou_deepseek.round2.tsv`. Merged pool: 2,919 existing + 184 new =
+3,103 rows (deduplicated by raw text).
+
+Commands (per `N`):
+
+```powershell
+python tools\build_unk_hmm_training.py --wordhub G:\WordHub --synthetic <merged> --synthetic-train-limit N --synthetic-lexicon-limit N --out <train> --lexicon-out <lexicon> --eval-out <eval>
+python tools\train_bmes_hmm.py --train <train> --out <model>
+python tools\eval_bmes_hmm.py --model <model> --eval data\tasks\unk_hmm\eval_wordhub.tsv
+```
+
+Result on the unchanged WordHub heldout:
+
+| synthetic rows | exact cases | token F1 | boundary F1 |
+|---:|---:|---:|---:|
+| 100 (baseline) | 303/400 | 0.9147 | 0.9591 |
+| 200 | 303/400 | 0.9145 | 0.9591 |
+| 300 | 301/400 | 0.9129 | 0.9575 |
+| 500 | 299/400 | 0.9111 | 0.9549 |
+
+Manual badcases stayed 16/16 and lexicon-lattice stayed 400/400 at `N=200`.
+
+Decision:
+
+Keep `--synthetic-train-limit` at 100. Free-form synthetic rows from this batch
+do not improve the template-derived heldout and degrade it slightly as the limit
+grows; there is no real-text gold set yet that could show a compensating gain.
+`synth_sogou_deepseek.round2.tsv` is kept as a candidate pool, to be revisited
+after either (a) a real-text finance evaluation set exists, or (b) a stricter
+row filter rejects implausible tokens such as `怎奈至此`.
