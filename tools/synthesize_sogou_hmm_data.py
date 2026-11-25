@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import random
@@ -95,7 +96,9 @@ def call_deepseek(api_key: str, base_url: str, model: str, words: list[str]) -> 
             payload = json.loads(resp.read().decode("utf-8"))
     except HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")
-        raise SystemExit(f"deepseek_http_error\t{exc.code}\t{base_url}/chat/completions\t{detail}") from exc
+        raise RuntimeError(f"deepseek_http_error\t{exc.code}\t{base_url}/chat/completions\t{detail}") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise RuntimeError(f"deepseek_network_error\t{exc}") from exc
     return json.loads(payload["choices"][0]["message"]["content"])
 
 
