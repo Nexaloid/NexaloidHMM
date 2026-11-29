@@ -77,3 +77,13 @@ Load the resulting plugin from Nexaloid with:
 ```json
 {"artifact":"data/releases/hmm/bmes_hmm_wordhub_lattice.nxhmm","hmm_score":-14.0}
 ```
+
+## Plugin Runtime Behavior
+
+The plugin keeps its candidates conservative so it cannot override evidence that already exists:
+
+- `lexicon_score` (default `-5.0`) scores lexicon-backed candidates. It stays above the per-character unknown fallback (-10) but below ordinary dictionary words, so a hint cannot split or outrank a longer base-dictionary entry.
+- `max_unknown_len` (default: the artifact's header value, currently `2`) caps HMM-only tokens. Longer decodes are dropped instead of merging several known words.
+- A plugin candidate may not replace a base-dictionary word with the same span, and may not cut through or sit inside a multi-character base word. Spans that fully contain base words are still allowed, so entity-style superspans keep working.
+
+With these rules the plugin-level baseline on the 400-case WordHub set is token F1 `0.9592` with `360/400` exact cases (previously `0.9498` / `350`). The pure-decoder and lattice quality gates in `check_hmm_quality.py` are unchanged; `Nexaloid/tools/hmm_score_audit.py` measures the score matrix and only fails on span deviations that the base dictionary does not already have.
