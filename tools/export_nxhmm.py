@@ -116,6 +116,9 @@ def main() -> int:
     manifest.update(
         {
             "schema": "nexaloid.hmm_manifest.v1",
+            # Derived from the artifact, not inherited from a previous manifest, so a
+            # renamed export cannot keep advertising the old name.
+            "name": args.out.stem,
             "artifact": str(args.out).replace("\\", "/"),
             "artifact_sha256": digest,
             "artifact_format": "nxhmm.v1",

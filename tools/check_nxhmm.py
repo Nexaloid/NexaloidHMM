@@ -104,6 +104,11 @@ def main() -> int:
     assert manifest["lexicon_size"] == lexicon_count
     assert manifest["emission_size"] == emission_count
     assert manifest["decoder"] == hmm_params.DECODER, "manifest decoder drifted from hmm_params.DECODER"
+    # `name` survived in the manifest only because export merges into the existing file;
+    # nothing wrote or checked it, so a renamed artifact kept advertising the old one.
+    assert manifest.get("name") == args.artifact.stem, (
+        f"manifest name {manifest.get('name')!r} does not match artifact {args.artifact.stem!r}"
+    )
 
     # The manifest must describe the inputs that are actually checked in, otherwise
     # a hand-edited quality block would outlive a model or lexicon change.
