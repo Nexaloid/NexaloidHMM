@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from eval_bmes_hmm import emission, iter_cases, load_model, print_metrics, spans
+from hmm_params import DECODER
 from train_bmes_hmm import word_tags
 
 
@@ -86,10 +87,10 @@ def main() -> int:
     parser.add_argument("--model", type=Path, default=Path("data/tasks/unk_hmm/bmes_hmm_wordhub.json"))
     parser.add_argument("--eval", type=Path, default=Path("data/tasks/unk_hmm/eval_wordhub.tsv"))
     parser.add_argument("--lexicon", type=Path, default=Path("data/tasks/unk_hmm/train_wordhub.txt"))
-    parser.add_argument("--max-word-len", type=int, default=10)
-    parser.add_argument("--max-unknown-len", type=int, default=2)
-    parser.add_argument("--lexicon-bonus", type=float, default=8.0)
-    parser.add_argument("--unknown-penalty", type=float, default=-4.0)
+    parser.add_argument("--max-word-len", type=int, default=DECODER["max_word_len"])
+    parser.add_argument("--max-unknown-len", type=int, default=DECODER["max_unknown_len"])
+    parser.add_argument("--lexicon-bonus", type=float, default=DECODER["lexicon_bonus"])
+    parser.add_argument("--unknown-penalty", type=float, default=DECODER["unknown_penalty"])
     parser.add_argument("--max-failures", type=int, default=-1)
     args = parser.parse_args()
 

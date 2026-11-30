@@ -9,17 +9,20 @@ from pathlib import Path
 
 import eval_bmes_hmm as pure
 import eval_bmes_hmm_lattice as lattice
+import hmm_metrics
+import hmm_params
 
 
 MAGIC = b"NXHMM001"
 STATES = ("B", "M", "E", "S")
 HEADER = "<8sIIIIIIIff"
-DECODER = {
-    "max_word_len": 10,
-    "max_unknown_len": 2,
-    "lexicon_bonus": 8.0,
-    "unknown_penalty": -4.0,
-}
+
+# Header fields that the runtime plugin does not consume. `max_word_len`,
+# `lexicon_bonus` and `unknown_penalty` describe the *lattice* decoder above;
+# the shipped plugin injects candidates instead of running that DP, so it only
+# reads `max_unknown_len`. They stay in the format so a self-decoding host can use
+# them and so the artifact hash stays reproducible.
+INFORMATIONAL_HEADER_FIELDS = ("max_word_len", "lexicon_bonus", "unknown_penalty")
 
 
 def sha256(path: Path) -> str:
@@ -43,14 +46,33 @@ def lexicon_blob(words: list[str]) -> bytes:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", type=Path, default=Path("data/tasks/unk_hmm/bmes_hmm_wordhub.json"))
-    parser.add_argument("--lexicon", type=Path, default=Path("data/tasks/unk_hmm/lexicon_wordhub.txt"))
-    parser.add_argument("--out", type=Path, default=Path("data/releases/hmm/bmes_hmm_wordhub_lattice.nxhmm"))
-    parser.add_argument("--manifest", type=Path, default=Path("data/releases/hmm/bmes_hmm_wordhub_lattice.manifest.json"))
+    parser.add_argument("--model", type=Path, default=hmm_params.MODEL)
+    parser.add_argument("--lexicon", type=Path, default=hmm_params.LEXICON)
+    parser.add_argument("--badcases", type=Path, default=hmm_params.BADCASES)
+    parser.add_argument("--heldout", type=Path, default=hmm_params.HELDOUT)
+    parser.add_argument("--out", type=Path, default=hmm_params.ARTIFACT)
+    parser.add_argument("--manifest", type=Path, default=hmm_params.MANIFEST)
+    parser.add_argument(
+        "--runtime-baseline",
+        type=Path,
+        default=hmm_params.RUNTIME_BASELINE,
+        help='Measured runtime numbers to embed as manifest["runtime_plugin_baseline"].',
+    )
+    parser.add_argument(
+        "--allow-missing-runtime-baseline",
+        action="store_true",
+        help="Export without runtime numbers (CI without a sibling Nexaloid checkout).",
+    )
+    parser.add_argument(
+        "--skip-quality",
+        action="store_true",
+        help="Do not recompute manifest[\"quality\"]; keep whatever the manifest already says.",
+    )
     args = parser.parse_args()
 
     model = pure.load_model(args.model)
     lexicon = sorted(lattice.load_lexicon(args.lexicon))
+    decoder = hmm_params.DECODER
 
     emissions: list[tuple[int, list[float]]] = []
     chars = sorted({ch for state in STATES for ch in model["emission"][state].keys()})
@@ -72,10 +94,10 @@ def main() -> int:
         len(lexicon),
         len(raw_lexicon),
         len(compressed_lexicon),
-        DECODER["max_word_len"],
-        DECODER["max_unknown_len"],
-        DECODER["lexicon_bonus"],
-        DECODER["unknown_penalty"],
+        decoder["max_word_len"],
+        decoder["max_unknown_len"],
+        decoder["lexicon_bonus"],
+        decoder["unknown_penalty"],
     )
     payload += struct.pack("<4d", *state_scores(model["start"]))
     for from_state in STATES:
@@ -99,7 +121,20 @@ def main() -> int:
             "artifact_format": "nxhmm.v1",
             "compression": "zlib",
             "model_schema": model["schema"],
-            "decoder": DECODER,
+            "decoder": dict(decoder),
+            "runtime": dict(hmm_params.RUNTIME),
+            "decoder_notes": {
+                "header_informational_fields": list(INFORMATIONAL_HEADER_FIELDS),
+                "plugin": (
+                    "nxhmm.v1 header carries the lattice decoder params; the runtime "
+                    "CandidateProvider plugin only reads max_unknown_len and scores "
+                    "edges with the runtime block above."
+                ),
+                "quality": (
+                    "manifest[\"quality\"] is the Python lattice decoder, not the runtime. "
+                    "The runtime plugin baseline lives in Nexaloid's HMM audit."
+                ),
+            },
             "inputs": {
                 "model": str(args.model).replace("\\", "/"),
                 "model_sha256": sha256(args.model),
@@ -112,12 +147,35 @@ def main() -> int:
             "compressed_lexicon_bytes": len(compressed_lexicon),
         }
     )
+    if not args.skip_quality:
+        manifest["quality"] = hmm_metrics.measure(args.model, args.lexicon, args.badcases, args.heldout)
+    elif "quality" not in manifest:
+        raise SystemExit("manifest has no quality block; drop --skip-quality or run the exporter once without it")
+
+    # Runtime numbers come from the real plugin + core (Nexaloid/tools/hmm_runtime_baseline.py).
+    # Without them the manifest only knows the Python lattice decoder, which is the exact
+    # confusion this block exists to prevent, so a missing file is fatal unless allowed.
+    baseline_path = args.runtime_baseline
+    if baseline_path.exists():
+        manifest["runtime_plugin_baseline"] = json.loads(baseline_path.read_text(encoding="utf-8"))
+    elif args.allow_missing_runtime_baseline:
+        manifest.pop("runtime_plugin_baseline", None)
+        print(f"runtime_plugin_baseline\tskipped\t{baseline_path} not found")
+    else:
+        raise SystemExit(
+            f"missing {baseline_path}; run Nexaloid/tools/hmm_runtime_baseline.py first "
+            "or pass --allow-missing-runtime-baseline"
+        )
+
     args.manifest.write_text(json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     print(f"emissions\t{len(emissions)}")
     print(f"lexicon\t{len(lexicon)}")
     print(f"lexicon_zlib\t{len(raw_lexicon)} -> {len(compressed_lexicon)}")
     print(f"sha256\t{digest}")
+    if not args.skip_quality:
+        heldout = manifest["quality"]["lattice_heldout"]
+        print(f"quality_lattice_heldout\t{heldout['passed']}/{heldout['total']}\ttoken_f1={heldout['token_f1']:.4f}")
     print(f"wrote\t{args.out}")
     print(f"wrote_manifest\t{args.manifest}")
     return 0

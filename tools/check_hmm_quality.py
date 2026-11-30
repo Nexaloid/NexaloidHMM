@@ -3,40 +3,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import eval_bmes_hmm as pure
-import eval_bmes_hmm_lattice as lattice
-
-
-def score_cases(cases, decode):
-    total = failed = 0
-    token_tp = token_pred = token_gold = 0
-    boundary_tp = boundary_pred = boundary_gold = 0
-    for text, expected in cases:
-        total += 1
-        actual = decode(text)
-        actual_spans = pure.spans(actual)
-        expected_spans = pure.spans(expected)
-        token_tp += len(actual_spans & expected_spans)
-        token_pred += len(actual_spans)
-        token_gold += len(expected_spans)
-        actual_boundaries = {end for _, end in actual_spans if end < len(text)}
-        expected_boundaries = {end for _, end in expected_spans if end < len(text)}
-        boundary_tp += len(actual_boundaries & expected_boundaries)
-        boundary_pred += len(actual_boundaries)
-        boundary_gold += len(expected_boundaries)
-        failed += actual != expected
-    return {
-        "passed": total - failed,
-        "total": total,
-        "token_f1": f1(token_tp, token_pred, token_gold),
-        "boundary_f1": f1(boundary_tp, boundary_pred, boundary_gold),
-    }
-
-
-def f1(tp: int, pred: int, gold: int) -> float:
-    precision = tp / pred if pred else 0.0
-    recall = tp / gold if gold else 0.0
-    return 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+import hmm_metrics
+import hmm_params
 
 
 def require(name: str, ok: bool) -> None:
@@ -46,32 +14,24 @@ def require(name: str, ok: bool) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", type=Path, default=Path("data/tasks/unk_hmm/bmes_hmm_wordhub.json"))
-    parser.add_argument("--lexicon", type=Path, default=Path("data/tasks/unk_hmm/lexicon_wordhub.txt"))
-    parser.add_argument("--badcases", type=Path, default=Path("data/tasks/unk_hmm/eval_badcases.tsv"))
-    parser.add_argument("--heldout", type=Path, default=Path("data/tasks/unk_hmm/eval_wordhub.tsv"))
-    parser.add_argument("--min-pure-token-f1", type=float, default=0.91)
-    parser.add_argument("--min-lattice-token-f1", type=float, default=0.98)
-    parser.add_argument("--min-lattice-boundary-f1", type=float, default=0.99)
+    parser.add_argument("--model", type=Path, default=hmm_params.MODEL)
+    parser.add_argument("--lexicon", type=Path, default=hmm_params.LEXICON)
+    parser.add_argument("--badcases", type=Path, default=hmm_params.BADCASES)
+    parser.add_argument("--heldout", type=Path, default=hmm_params.HELDOUT)
+    parser.add_argument("--min-pure-token-f1", type=float, default=hmm_params.GATES["min_pure_token_f1"])
+    parser.add_argument("--min-lattice-token-f1", type=float, default=hmm_params.GATES["min_lattice_token_f1"])
+    parser.add_argument("--min-lattice-boundary-f1", type=float, default=hmm_params.GATES["min_lattice_boundary_f1"])
     args = parser.parse_args()
 
-    model = pure.load_model(args.model)
-    lexicon = lattice.load_lexicon(args.lexicon)
+    model = hmm_metrics.pure.load_model(args.model)
     require("schema", model["schema"] == "nexaloid.hmm_bmes.v2")
-    require("single_char", pure.decode(model, "我") == ["我"])
+    require("single_char", hmm_metrics.pure.decode(model, "我") == ["我"])
 
-    badcases = list(pure.iter_cases(args.badcases))
-    heldout = list(pure.iter_cases(args.heldout))
-    pure_bad = score_cases(badcases, lambda text: pure.decode(model, text))
-    pure_heldout = score_cases(heldout, lambda text: pure.decode(model, text))
-    lattice_bad = score_cases(
-        badcases,
-        lambda text: lattice.decode(model, text, lexicon, 10, 2, 8.0, -4.0),
-    )
-    lattice_heldout = score_cases(
-        heldout,
-        lambda text: lattice.decode(model, text, lexicon, 10, 2, 8.0, -4.0),
-    )
+    metrics = hmm_metrics.measure(args.model, args.lexicon, args.badcases, args.heldout)
+    pure_bad = metrics["pure_badcases"]
+    pure_heldout = metrics["pure_heldout"]
+    lattice_bad = metrics["lattice_badcases"]
+    lattice_heldout = metrics["lattice_heldout"]
 
     require("pure badcases", pure_bad["passed"] == pure_bad["total"])
     require("lattice badcases", lattice_bad["passed"] == lattice_bad["total"])
@@ -80,18 +40,29 @@ def main() -> int:
     require("lattice heldout token_f1", lattice_heldout["token_f1"] >= args.min_lattice_token_f1)
     require("lattice heldout boundary_f1", lattice_heldout["boundary_f1"] >= args.min_lattice_boundary_f1)
 
-    for name, metrics in (
-        ("pure_badcases", pure_bad),
-        ("pure_heldout", pure_heldout),
-        ("lattice_badcases", lattice_bad),
-        ("lattice_heldout", lattice_heldout),
-    ):
+    for name, result in metrics.items():
+        if name == "lexicon_coverage":
+            continue
         print(
-            f"{name}\t{metrics['passed']}/{metrics['total']}"
-            f"\ttoken_f1={metrics['token_f1']:.4f}"
-            f"\tboundary_f1={metrics['boundary_f1']:.4f}"
+            f"{name}\t{result['passed']}/{result['total']}"
+            f"\ttoken_f1={result['token_f1']:.4f}"
+            f"\tboundary_f1={result['boundary_f1']:.4f}"
         )
+    coverage = metrics["lexicon_coverage"]["heldout"]
+    print(
+        f"heldout_lexicon_overlap\t{coverage['word_overlap']:.4f}"
+        f"\t({coverage['words_in_lexicon']}/{coverage['expected_words']} expected words ship inside the lexicon)"
+    )
+    print(
+        f"heldout_cases_fully_covered\t{coverage['cases_fully_covered']}/{coverage['cases_total']}"
+        f"\t({coverage['case_full_coverage']:.4f})"
+    )
     print("quality_gate\tok")
+    print(
+        "note\tlattice_* is the Python lexicon-lattice decoder. The shipped runtime loads "
+        "the candidate-provider plugin and measures lower; see manifest['runtime_plugin_baseline'] "
+        "and manifest['quality']['lexicon_coverage']."
+    )
     return 0
 
 

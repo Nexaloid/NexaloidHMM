@@ -1,0 +1,54 @@
+"""Canonical HMM parameters and metrics (single source of truth).
+
+Every tool that needs decoder tuning, runtime candidate scoring, or quality-gate
+thresholds imports them from here instead of repeating literals. `export_nxhmm.py`
+writes these values into the release manifest, so the shipped artifact carries the
+numbers that produced it and downstream bindings can read them rather than invent
+their own.
+
+The Zig plugin (`plugins/hmm_lattice_plugin.zig`) has its own compiled-in defaults.
+`check_nxhmm.py` diffs `RUNTIME` against that source so the two sides cannot drift
+silently.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Lattice decoder exported into the .nxhmm header and manifest["decoder"].
+DECODER = {
+    "max_word_len": 10,
+    "max_unknown_len": 2,
+    "lexicon_bonus": 8.0,
+    "unknown_penalty": -4.0,
+}
+
+# Candidate edge scores the runtime plugin actually uses. These are *not* the
+# lattice bonus/penalty above: the plugin injects candidates and the core Viterbi
+# decides, so the runtime has a different (weaker) decoding strategy than the
+# Python quality-gate lattice. Keep both sets explicit; never conflate them.
+RUNTIME = {
+    "hmm_score": -14.0,
+    "lexicon_score": -5.0,
+}
+
+GATES = {
+    "min_pure_token_f1": 0.91,
+    "min_lattice_token_f1": 0.98,
+    "min_lattice_boundary_f1": 0.99,
+}
+
+MODEL = ROOT / "data" / "tasks" / "unk_hmm" / "bmes_hmm_wordhub.json"
+LEXICON = ROOT / "data" / "tasks" / "unk_hmm" / "lexicon_wordhub.txt"
+TRAIN = ROOT / "data" / "tasks" / "unk_hmm" / "train_wordhub.txt"
+BADCASES = ROOT / "data" / "tasks" / "unk_hmm" / "eval_badcases.tsv"
+HELDOUT = ROOT / "data" / "tasks" / "unk_hmm" / "eval_wordhub.tsv"
+ARTIFACT = ROOT / "data" / "releases" / "hmm" / "bmes_hmm_wordhub_lattice.nxhmm"
+MANIFEST = ROOT / "data" / "releases" / "hmm" / "bmes_hmm_wordhub_lattice.manifest.json"
+# Runtime numbers measured by Nexaloid/tools/hmm_runtime_baseline.py against the
+# real plugin + core, then committed here so the release manifest can carry them.
+RUNTIME_BASELINE = ROOT / "data" / "releases" / "hmm" / "runtime_plugin_baseline.json"
+# The runtime plugin source; in the sibling checkout because the plugin builds
+# from Nexaloid and this repository only mirrors it.
+PLUGIN_SOURCE = ROOT.parent / "Nexaloid" / "tools" / "hmm_lattice_plugin.zig"
