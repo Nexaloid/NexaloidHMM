@@ -52,8 +52,8 @@ def main() -> int:
     parser.add_argument(
         "--require-hmm-marginal",
         action="store_true",
-        help="Fail instead of warning on an inert BMES channel. Enable once a "
-        "lexicon-disjoint eval set exists; the shipped WordHub set is not one.",
+        help="Fail instead of noting when the BMES channel adds nothing on the "
+        "lexicon-disjoint run. Ignored if the baseline has no dropout run.",
     )
     args = parser.parse_args()
 
@@ -153,15 +153,27 @@ def main() -> int:
                 f"\tlexicon_only={attribution['lexicon_only']['exact']}"
                 f"\thmm_only={attribution['hmm_only']['exact']}\thmm_marginal_token_f1={marginal:+.4f}"
             )
-            if marginal <= args.max_hmm_marginal_slack and args.require_hmm_marginal:
-                raise SystemExit(
-                    f"HMM decoder channel adds only {marginal:+.4f} token F1 over the lexicon "
-                    "channel; this eval set measures dictionary lookup, not unknown-word recovery"
-                )
-            if marginal <= args.max_hmm_marginal_slack:
+            # Zero marginal on this set is expected: 98.3% of its gold words ship inside the
+            # artifact's own lexicon, so the decoder has nothing to do. The honest number is
+            # the lexicon-disjoint run below, or quality.dropout.
+            dropout = baseline.get("lexicon_dropout")
+            if dropout:
+                disc = dropout["attribution"]
                 print(
-                    f"WARNING\tthe BMES decoder channel contributes {marginal:+.4f} token F1 on top of "
-                    "the embedded lexicon; on this set the HMM is effectively inert"
+                    f"dropout_channel_attribution\trate={dropout['rate']:g}"
+                    f"\tlexicon_only={disc['lexicon_only']['exact']}"
+                    f"\tboth={disc['both']['exact']}/{disc['both']['total']}"
+                    f"\thmm_marginal_token_f1={disc['hmm_marginal_token_f1']:+.4f}"
+                )
+                if disc["hmm_marginal_token_f1"] <= args.max_hmm_marginal_slack and args.require_hmm_marginal:
+                    raise SystemExit(
+                        f"on the lexicon-disjoint artifact the BMES channel adds only "
+                        f"{disc['hmm_marginal_token_f1']:+.4f} token F1; unknown-word recovery has regressed"
+                    )
+            elif marginal <= args.max_hmm_marginal_slack:
+                print(
+                    "note\truntime BMES marginal is 0 on the shipped set because the embedded lexicon "
+                    "already covers it; re-run with --lexicon-dropout for the honest number"
                 )
 
     coverage = quality.get("lexicon_coverage", {}).get("heldout")

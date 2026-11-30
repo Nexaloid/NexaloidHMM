@@ -117,11 +117,53 @@ python tools\check_nxhmm.py    # fails if the baseline is stale for this artifac
 **Known evaluation weakness, now measured instead of assumed.** `check_nxhmm.py` reports
 `heldout_lexicon_overlap`, currently `0.9826`: 1 755 of 1 786 expected words in
 `eval_wordhub.tsv` ship inside the artifact's own lexicon, and 369 of 400 cases (92.25 %) are
-fully coverable by dictionary lookup alone. `hmm_runtime_baseline.py` therefore also reports
-per-channel attribution, and on this set the BMES decoder channel adds `+0.0000` token F1 on
-top of the lexicon channel — the HMM is effectively inert here. Both gates pass only for
-dictionary lookup, not for unknown-word recovery. Until a lexicon-disjoint, real-text gold set
-exists, do not read either number as evidence that unknown-word recovery works. Pass
-`--require-hmm-marginal` to `check_nxhmm.py` to turn that warning into a failure once such a
-set is in place.
+fully coverable by dictionary lookup alone. That is why the runtime channel attribution reads
+`+0.0000` on this set — it is circularity, not a dead decoder.
+
+Measure the decoder honestly with lexicon dropout, which keeps the gold labels and removes those
+words from the lexicon at decode time:
+
+```powershell
+python tools\eval_hmm_dropout.py --rates 0.5 1 --seeds 3
+python ..\Nexaloid\tools\hmm_runtime_baseline.py --scores -14 --lexicon-dropout 1
+```
+
+Measured 2026-11-30, with every droppable gold word dropped:
+
+| measurement | result |
+|---|---|
+| Python lattice token F1 | `0.7775` (`166/400` exact) |
+| 2-character recovery | `0.9894` (1497/1513) |
+| recovery above `max_unknown_len` | `0` for every length (3+ chars) |
+| runtime plugin, lexicon channel only | `273/400`, token F1 `0.8851` |
+| runtime plugin, with the BMES channel | `296/400`, token F1 `0.9048` |
+| runtime BMES marginal | **+23 exact cases, +0.0198 token F1** |
+
+Two conclusions, both actionable:
+
+1. The decoder works. Where the dictionary cannot answer, the runtime channel adds 23 exact
+   cases; on the release artifact it adds nothing only because the answer is already embedded.
+2. `max_unknown_len = 2` is a hard ceiling. 223 of 479 droppable gold words (46.6 %) are longer
+   than 2 characters and score `0/N` every time. Raising it globally is not free: the runtime
+   merges `他来到了网易` at `max_unknown_len=6`, and the harvested real-text queue below contains
+   an over-merge across a digit boundary (`29号国通` -> `号国`). Any increase needs a real-text
+   gold set to tune against.
+
+`check_hmm_quality.py` fails if dropout token F1 falls under `0.75` or 2-character recovery under
+`0.95`, so the non-dictionary half of the model is now guarded.
+
+## Real-Text Harvest
+
+`Nexaloid/tools/hmm_real_text_harvest.py` samples real review sentences (jd + dianping, 36 336
+after filtering, 400 sampled) and writes two assets under `data/tasks/unk_hmm/real_text_harvest/`:
+
+- `auto_consistent.tsv` — 291 sentences where the base dictionary and the HMM-loaded tokenizer
+  agree. Usable as a real-text regression floor immediately, with no annotation.
+- `review_pending.tsv` — 109 sentences (27.25 %) where the plugin changed the segmentation, each
+  novel span attributed to `lexicon` or `hmm`. This is the human labeling queue.
+
+It deliberately does not invent gold labels. The queue already separates genuine wins
+(`太差`, `穿上`, `薄款`, `货到`) from over-merges (`号国`), which is what `max_unknown_len` tuning
+needs before it can move.
+
 
