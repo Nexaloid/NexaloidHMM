@@ -46,7 +46,12 @@ GATES = {
     # at token_f1 0.7775 and 2-character recovery 0.9894.
     "min_dropout_token_f1": 0.75,
     "min_two_char_recovery": 0.95,
+    # Only enforced once data/tasks/unk_hmm/eval_real.tsv has human labels in it;
+    # eval_hmm_real.py skips cleanly while the file is empty.
+    "min_real_token_f1": 0.90,
 }
+REAL_EVAL = ROOT / "data" / "tasks" / "unk_hmm" / "eval_real.tsv"
+REAL_REPORT = ROOT / "data" / "tasks" / "unk_hmm" / "real_text_report.json"
 DROPOUT_REPORT = ROOT / "data" / "tasks" / "unk_hmm" / "dropout_wordhub.json"
 
 MODEL = ROOT / "data" / "tasks" / "unk_hmm" / "bmes_hmm_wordhub.json"

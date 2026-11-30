@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import eval_hmm_real
 import hmm_metrics
 import hmm_params
 
@@ -18,6 +19,7 @@ def main() -> int:
     parser.add_argument("--lexicon", type=Path, default=hmm_params.LEXICON)
     parser.add_argument("--badcases", type=Path, default=hmm_params.BADCASES)
     parser.add_argument("--heldout", type=Path, default=hmm_params.HELDOUT)
+    parser.add_argument("--real-eval", type=Path, default=hmm_params.REAL_EVAL)
     parser.add_argument("--min-pure-token-f1", type=float, default=hmm_params.GATES["min_pure_token_f1"])
     parser.add_argument("--min-lattice-token-f1", type=float, default=hmm_params.GATES["min_lattice_token_f1"])
     parser.add_argument("--min-lattice-boundary-f1", type=float, default=hmm_params.GATES["min_lattice_boundary_f1"])
@@ -73,6 +75,18 @@ def main() -> int:
         f"\tover_cap_words={metrics['dropout']['droppable_words_over_cap']}"
         f"/{metrics['dropout']['droppable_words']}"
     )
+    # Self-activating real-text gate. eval_wordhub cannot show unknown-word recovery on
+    # prose, so the moment eval_real.tsv gains human labels this starts enforcing it.
+    # While nobody has labeled the review queue it reports skipped instead of pretending.
+    real_cases = eval_hmm_real.labeled_cases(args.real_eval)
+    if real_cases:
+        lexicon = hmm_metrics.lattice.load_lexicon(args.lexicon)
+        real = hmm_metrics.score_cases(real_cases, hmm_metrics.lattice_decode(model, lexicon))
+        print(f"real_heldout\t{real['passed']}/{real['total']}\ttoken_f1={real['token_f1']:.4f}")
+        require("real heldout token_f1", real["token_f1"] >= hmm_params.GATES["min_real_token_f1"])
+    else:
+        print(f"real_heldout\tskipped\tno labeled rows in {args.real_eval}")
+
     print("quality_gate\tok")
     print(
         "note\tlattice_* is the Python lexicon-lattice decoder. The shipped runtime loads "
