@@ -166,4 +166,27 @@ It deliberately does not invent gold labels. The queue already separates genuine
 (`太差`, `穿上`, `薄款`, `货到`) from over-merges (`号国`), which is what `max_unknown_len` tuning
 needs before it can move.
 
+`Nexaloid/tools/hmm_real_text_agreement.py`, registered in the Python regression suite, locks the
+291 agreement lines in: if the plugin starts changing real prose it previously left alone, that
+gate fails today, before anyone labels anything.
+
+### The last step needs a person
+
+1. Open `data/tasks/unk_hmm/real_text_harvest/review_pending.tsv`
+   (columns: `text / base / plugin / novel_spans:channel`).
+2. Decide the correct segmentation for each sentence.
+3. Save it as `data/tasks/unk_hmm/eval_real.tsv`, tab-separated `text<TAB>gold words`. A BOM is
+   tolerated; unlabeled rows are skipped rather than treated as agreement.
+4. Re-run the gates. They activate on their own:
+
+```powershell
+python tools\eval_hmm_real.py
+python tools\check_hmm_quality.py
+```
+
+While `eval_real.tsv` has no labeled rows both report `skipped` and pass. As soon as it does,
+`check_hmm_quality.py` enforces a `0.90` real-text token F1 floor. On a two-line probe the real
+set's lexicon overlap was 58.3% against the WordHub heldout's 98.3%, which is precisely why the
+new set is required before `max_unknown_len` can move.
+
 
