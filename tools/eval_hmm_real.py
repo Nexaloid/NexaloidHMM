@@ -28,19 +28,42 @@ REAL_EVAL = hmm_params.ROOT / "data" / "tasks" / "unk_hmm" / "eval_real.tsv"
 
 
 def labeled_cases(path: Path) -> list[tuple[str, list[str]]]:
+    """Read confirmed gold rows.
+
+    Accepts either the canonical two-column form (``text<TAB>gold``) or the five-column
+    ``gold_template.tsv`` produced by ``Nexaloid/tools/hmm_review_sheet.py``
+    (``text<TAB>base<TAB>plugin<TAB>suggestion<TAB>gold``), taking the last column. Without
+    this, a reviewer who saves the template as-is would silently feed the *base* column in as
+    gold and certify the very behaviour under test.
+
+    Rows whose gold still carries an ``[auto:...]`` marker are skipped: those are the tool's
+    suggestions, not human decisions, and must not count as labels until confirmed.
+    """
     if not path.exists():
         return []
     cases = []
     # utf-8-sig: a person labeling this file on Windows will very likely save it with a
     # BOM, which would silently corrupt the first sentence and skew the whole gate.
     for raw in path.read_text(encoding="utf-8-sig").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
+        if not raw.strip() or raw.lstrip().startswith("#"):
             continue
-        parts = line.split("\t")
-        if len(parts) < 2 or not parts[1].strip():
-            continue  # unlabeled row: skip rather than treat the plugin output as truth
-        cases.append((parts[0], parts[1].split()))
+        # Do not strip the line first: an empty trailing gold column is exactly what an
+        # unreviewed manual row looks like, and rstrip() would remove its tab and make the
+        # row appear to have four columns, silently promoting column 2 (the base dictionary
+        # output) to gold.
+        parts = [column.strip() for column in raw.split("\t")]
+        if len(parts) >= 5:
+            gold = parts[4]  # gold_template.tsv: text, base, plugin, suggestion, gold
+        elif len(parts) == 2:
+            gold = parts[1]  # canonical eval_real.tsv: text, gold
+        else:
+            continue  # malformed or unreviewed row
+        if not gold or "[auto:" in gold:
+            continue  # unlabeled or merely auto-suggested: never treat as truth
+        gold = gold.split("[auto:")[0].strip()
+        if not gold:
+            continue
+        cases.append((parts[0], gold.split()))
     return cases
 
 
@@ -57,8 +80,8 @@ def main() -> int:
     if not cases:
         print(f"real_text_eval\tskipped\tno labeled rows in {args.eval}")
         print(
-            "action\tlabel column 5 of real_text_harvest/review_pending.tsv and copy it here as"
-            " 'text<TAB>gold words'; the gates pick it up automatically"
+            "action\tconfirm rows in real_text_harvest/gold_template.tsv (delete the [auto:...] tag,"
+            " or fill column 5 for suggestion=manual rows); the gates pick it up automatically"
         )
         return 0
 
