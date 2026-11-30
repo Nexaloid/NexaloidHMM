@@ -150,7 +150,10 @@ def main() -> int:
     if not args.skip_quality:
         manifest["quality"] = hmm_metrics.measure(args.model, args.lexicon, args.badcases, args.heldout)
     elif "quality" not in manifest:
-        raise SystemExit("manifest has no quality block; drop --skip-quality or run the exporter once without it")
+        # Scratch exports (a reduced-lexicon artifact built by the runtime baseline tool)
+        # have no history to preserve. check_nxhmm.py still requires quality on the
+        # release manifest, so strictness lives in the gate rather than here.
+        print("quality\tskipped\tmanifest has no quality block to preserve")
 
     # Runtime numbers come from the real plugin + core (Nexaloid/tools/hmm_runtime_baseline.py).
     # Without them the manifest only knows the Python lattice decoder, which is the exact

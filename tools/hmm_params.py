@@ -41,7 +41,13 @@ GATES = {
     "min_pure_token_f1": 0.91,
     "min_lattice_token_f1": 0.98,
     "min_lattice_boundary_f1": 0.99,
+    # Unknown-word recovery with every droppable gold word removed from the lexicon.
+    # These are the only numbers here that are not dictionary lookup: measured 2026-11-30
+    # at token_f1 0.7775 and 2-character recovery 0.9894.
+    "min_dropout_token_f1": 0.75,
+    "min_two_char_recovery": 0.95,
 }
+DROPOUT_REPORT = ROOT / "data" / "tasks" / "unk_hmm" / "dropout_wordhub.json"
 
 MODEL = ROOT / "data" / "tasks" / "unk_hmm" / "bmes_hmm_wordhub.json"
 LEXICON = ROOT / "data" / "tasks" / "unk_hmm" / "lexicon_wordhub.txt"

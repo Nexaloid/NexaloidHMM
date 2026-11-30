@@ -1,0 +1,363 @@
+{
+  "droppable_words": 479,
+  "droppable_words_over_cap": 223,
+  "eval": "F:/Code/03_OpenCode/Nexaloid/NexaloidHMM/data/tasks/unk_hmm/eval_wordhub.tsv",
+  "max_unknown_len": 2,
+  "model": "F:/Code/03_OpenCode/Nexaloid/NexaloidHMM/data/tasks/unk_hmm/bmes_hmm_wordhub.json",
+  "runs": [
+    {
+      "dropped_occurrences": 827,
+      "dropped_words": 229,
+      "exact": 281,
+      "lexicon_size": 10550,
+      "over_cap_recovered": 0,
+      "rate": 0.5,
+      "recovered": 701,
+      "recovery": 0.8476,
+      "recovery_by_word_length": {
+        "10": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 1
+        },
+        "2": {
+          "rate": 0.9915,
+          "recovered": 701,
+          "total": 707
+        },
+        "3": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 47
+        },
+        "4": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 62
+        },
+        "5": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 5
+        },
+        "6": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 2
+        },
+        "7": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 2
+        },
+        "8": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 1
+        }
+      },
+      "seed": 0,
+      "token_f1": 0.8865,
+      "total": 400,
+      "two_char_recovery": 0.9915
+    },
+    {
+      "dropped_occurrences": 752,
+      "dropped_words": 239,
+      "exact": 282,
+      "lexicon_size": 10540,
+      "over_cap_recovered": 0,
+      "rate": 0.5,
+      "recovered": 628,
+      "recovery": 0.8351,
+      "recovery_by_word_length": {
+        "10": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 1
+        },
+        "2": {
+          "rate": 0.9905,
+          "recovered": 628,
+          "total": 634
+        },
+        "3": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 41
+        },
+        "4": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 65
+        },
+        "5": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 5
+        },
+        "6": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 3
+        },
+        "7": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 2
+        },
+        "8": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 1
+        }
+      },
+      "seed": 1,
+      "token_f1": 0.8888,
+      "total": 400,
+      "two_char_recovery": 0.9905
+    },
+    {
+      "dropped_occurrences": 979,
+      "dropped_words": 239,
+      "exact": 292,
+      "lexicon_size": 10540,
+      "over_cap_recovered": 0,
+      "rate": 0.5,
+      "recovered": 867,
+      "recovery": 0.8856,
+      "recovery_by_word_length": {
+        "2": {
+          "rate": 0.992,
+          "recovered": 867,
+          "total": 874
+        },
+        "3": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 42
+        },
+        "4": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 48
+        },
+        "5": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 10
+        },
+        "6": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 2
+        },
+        "7": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 2
+        },
+        "8": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 1
+        }
+      },
+      "seed": 2,
+      "token_f1": 0.8956,
+      "total": 400,
+      "two_char_recovery": 0.992
+    },
+    {
+      "dropped_occurrences": 1755,
+      "dropped_words": 479,
+      "exact": 166,
+      "lexicon_size": 10300,
+      "over_cap_recovered": 0,
+      "rate": 1.0,
+      "recovered": 1497,
+      "recovery": 0.853,
+      "recovery_by_word_length": {
+        "10": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 1
+        },
+        "2": {
+          "rate": 0.9894,
+          "recovered": 1497,
+          "total": 1513
+        },
+        "3": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 97
+        },
+        "4": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 120
+        },
+        "5": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 12
+        },
+        "6": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 6
+        },
+        "7": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 4
+        },
+        "8": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 2
+        }
+      },
+      "seed": 0,
+      "token_f1": 0.7775,
+      "total": 400,
+      "two_char_recovery": 0.9894
+    },
+    {
+      "dropped_occurrences": 1755,
+      "dropped_words": 479,
+      "exact": 166,
+      "lexicon_size": 10300,
+      "over_cap_recovered": 0,
+      "rate": 1.0,
+      "recovered": 1497,
+      "recovery": 0.853,
+      "recovery_by_word_length": {
+        "10": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 1
+        },
+        "2": {
+          "rate": 0.9894,
+          "recovered": 1497,
+          "total": 1513
+        },
+        "3": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 97
+        },
+        "4": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 120
+        },
+        "5": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 12
+        },
+        "6": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 6
+        },
+        "7": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 4
+        },
+        "8": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 2
+        }
+      },
+      "seed": 1,
+      "token_f1": 0.7775,
+      "total": 400,
+      "two_char_recovery": 0.9894
+    },
+    {
+      "dropped_occurrences": 1755,
+      "dropped_words": 479,
+      "exact": 166,
+      "lexicon_size": 10300,
+      "over_cap_recovered": 0,
+      "rate": 1.0,
+      "recovered": 1497,
+      "recovery": 0.853,
+      "recovery_by_word_length": {
+        "10": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 1
+        },
+        "2": {
+          "rate": 0.9894,
+          "recovered": 1497,
+          "total": 1513
+        },
+        "3": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 97
+        },
+        "4": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 120
+        },
+        "5": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 12
+        },
+        "6": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 6
+        },
+        "7": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 4
+        },
+        "8": {
+          "rate": 0.0,
+          "recovered": 0,
+          "total": 2
+        }
+      },
+      "seed": 2,
+      "token_f1": 0.7775,
+      "total": 400,
+      "two_char_recovery": 0.9894
+    }
+  ],
+  "schema": "nexaloid.hmm_dropout.v1",
+  "structurally_unrecoverable": [
+    "一汽轿车",
+    "一目了然",
+    "上市公司",
+    "不可忽视",
+    "不折不扣",
+    "不知不觉",
+    "不知所措",
+    "不绝于耳",
+    "不翼而飞",
+    "世界卫生组织",
+    "丝绸之路",
+    "中央军委",
+    "中级人民法院",
+    "丹尼尔",
+    "主任医师",
+    "久而久之",
+    "云南省",
+    "交警支队",
+    "人事部",
+    "人民医院"
+  ]
+}

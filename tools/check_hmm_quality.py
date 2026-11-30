@@ -21,6 +21,8 @@ def main() -> int:
     parser.add_argument("--min-pure-token-f1", type=float, default=hmm_params.GATES["min_pure_token_f1"])
     parser.add_argument("--min-lattice-token-f1", type=float, default=hmm_params.GATES["min_lattice_token_f1"])
     parser.add_argument("--min-lattice-boundary-f1", type=float, default=hmm_params.GATES["min_lattice_boundary_f1"])
+    parser.add_argument("--min-dropout-token-f1", type=float, default=hmm_params.GATES["min_dropout_token_f1"])
+    parser.add_argument("--min-two-char-recovery", type=float, default=hmm_params.GATES["min_two_char_recovery"])
     args = parser.parse_args()
 
     model = hmm_metrics.pure.load_model(args.model)
@@ -40,8 +42,15 @@ def main() -> int:
     require("lattice heldout token_f1", lattice_heldout["token_f1"] >= args.min_lattice_token_f1)
     require("lattice heldout boundary_f1", lattice_heldout["boundary_f1"] >= args.min_lattice_boundary_f1)
 
+    # Dictionary-lookup scores can stay perfect while unknown-word recovery rots, because
+    # the shipped lexicon already contains nearly every expected word. These floors are on
+    # a run with the gold words removed from the lexicon.
+    dropout = metrics["dropout"]["runs"][0]
+    require("dropout token_f1", dropout["token_f1"] >= args.min_dropout_token_f1)
+    require("dropout two_char_recovery", (dropout["two_char_recovery"] or 0.0) >= args.min_two_char_recovery)
+
     for name, result in metrics.items():
-        if name == "lexicon_coverage":
+        if name in ("lexicon_coverage", "dropout"):
             continue
         print(
             f"{name}\t{result['passed']}/{result['total']}"
@@ -56,6 +65,13 @@ def main() -> int:
     print(
         f"heldout_cases_fully_covered\t{coverage['cases_fully_covered']}/{coverage['cases_total']}"
         f"\t({coverage['case_full_coverage']:.4f})"
+    )
+    print(
+        f"dropout_heldout\ttoken_f1={dropout['token_f1']:.4f}"
+        f"\texact={dropout['exact']}/{dropout['total']}"
+        f"\ttwo_char_recovery={dropout['two_char_recovery']}"
+        f"\tover_cap_words={metrics['dropout']['droppable_words_over_cap']}"
+        f"/{metrics['dropout']['droppable_words']}"
     )
     print("quality_gate\tok")
     print(
