@@ -139,15 +139,66 @@ Measured 2026-11-30, with every droppable gold word dropped:
 | runtime plugin, with the BMES channel | `296/400`, token F1 `0.9048` |
 | runtime BMES marginal | **+23 exact cases, +0.0198 token F1** |
 
-Two conclusions, both actionable:
+Two conclusions were drawn here on 2026-11-30 morning; the first one was **wrong** and is
+corrected below, kept visible because it shows exactly how this evaluation misleads.
 
-1. The decoder works. Where the dictionary cannot answer, the runtime channel adds 23 exact
-   cases; on the release artifact it adds nothing only because the answer is already embedded.
+1. ~~The decoder works.~~ The `+23 exact cases` here measured recovery of words that a
+   **dictionary** had previously certified, because `eval_wordhub.tsv` inherits its
+   segmentation from the same WordHub slices as the lexicon. Against human judgement the sign
+   flips - see "Real text, judged by a person" below.
 2. `max_unknown_len = 2` is a hard ceiling. 223 of 479 droppable gold words (46.6 %) are longer
-   than 2 characters and score `0/N` every time. Raising it globally is not free: the runtime
-   merges `他来到了网易` at `max_unknown_len=6`, and the harvested real-text queue below contains
-   an over-merge across a digit boundary (`29号国通` -> `号国`). Any increase needs a real-text
-   gold set to tune against.
+   than 2 characters and score `0/N` every time. This part stands: it is a property of the
+   decoder constraints, not of the labels.
+
+## Real Text, Judged by a Person
+
+36 real review sentences were hand-adjudicated (`data/tasks/unk_hmm/eval_real.tsv`; 34 score, 2
+dropped because the source text contains a literal space that `text<TAB>word word` cannot
+represent). Measured against that gold:
+
+| configuration | exact | token F1 |
+|---|---:|---:|
+| base dictionary only, no plugin | **23 / 34 usable (23/36 overall)** | **0.9538** |
+| shipped plugin, lexicon channel only | 19 / 36 | 0.9374 |
+| shipped plugin, BMES channel only | 14 / 36 | 0.8972 |
+| shipped plugin, both channels | **7 / 36** | **0.8761** |
+| Python lattice decoder (the `1.0000` gate) | 1 / 34 | 0.6259 |
+| Python pure Viterbi | 1 / 34 | 0.4137 |
+
+**The HMM plugin is a net regression on real text.** It makes the segmentation worse than doing
+nothing: `-16` exact sentences and `-0.078` token F1, with a BMES channel marginal of
+`-0.0613`. Both channels hurt independently, and together they hurt more. `check_nxhmm.py` prints
+this as `REGRESSION` on every run.
+
+Two supporting facts from the same annotation:
+
+- Lexicon overlap on real text is **0.4481**, and **0 of 34** sentences are answerable by
+  dictionary lookup alone - versus 98.26 % overlap and 92.25 % fully-covered on the WordHub
+  heldout. The old eval set was not measuring the same thing at all.
+- Of the 42 distinct spans the plugin proposed in this queue, the annotator **accepted 13 and
+  rejected 29** (61 % of merges refused). `好的` alone was rejected in 8 sentences. The plugin
+  over-merges: it joins adjective + 的, adverb + adjective (`又薄`, `又贵`, `还慢`, `太次`),
+  verb + object (`多买`, `发鞋`), and splits brand names (`芬怡` -> `的芬`/`怡就`).
+
+Internal consistency check: the annotator's "gold equals base" count (23/36) and "gold equals
+plugin" count (7/36) reproduce, independently, the `without_plugin` and `runtime_plugin` exact
+counts measured by loading the actual binary. The two pipelines agree exactly.
+
+### What this changes
+
+`min_real_token_f1` is a **ratchet** (0.60, measured 0.6259), not a target; the 0.90 target is
+recorded as `GATES["real_token_f1_target"]` and is currently unmet. Do not quote
+`quality.lattice_heldout` `1.0000` or `0.9409` as accuracy on real Chinese.
+
+The concrete fixes this points at, in the order the evidence suggests:
+
+1. `lexicon_score = -5.0` is too permissive - the lexicon channel is what merges `好的`, and it
+   alone costs 4 exact sentences.
+2. `hmm_score = -14.0` merges adverb-adjective and verb-object pairs; the BMES channel alone
+   costs 9. A margin requirement, rather than a flat score, is what the 61 % rejection rate asks for.
+3. `max_unknown_len` should **not** be raised until 1 and 2 are fixed; raising it would amplify a
+   decoder that is already over-merging.
+
 
 `check_hmm_quality.py` fails if dropout token F1 falls under `0.75` or 2-character recovery under
 `0.95`, so the non-dictionary half of the model is now guarded.
@@ -170,23 +221,38 @@ needs before it can move.
 291 agreement lines in: if the plugin starts changing real prose it previously left alone, that
 gate fails today, before anyone labels anything.
 
-### The last step needs a person
+### Labeling workflow (done 2026-11-30, 36 rows in `eval_real.tsv`)
 
-1. Open `data/tasks/unk_hmm/real_text_harvest/review_pending.tsv`
-   (columns: `text / base / plugin / novel_spans:channel`).
-2. Decide the correct segmentation for each sentence.
-3. Save it as `data/tasks/unk_hmm/eval_real.tsv`, tab-separated `text<TAB>gold words`. A BOM is
-   tolerated; unlabeled rows are skipped rather than treated as agreement.
-4. Re-run the gates. They activate on their own:
+Adjudicating the queue in a TSV is slow, so `tools/make_annotator.py` renders it into an
+offline page at `data/tasks/unk_hmm/real_text_harvest/annotation/index.html` (plain HTML +
+generated `data.js`, opens from `file://`, no server, no build). The decision is a click on the
+contested token: accept keeps the merge, reject expands it into the base tokens recorded under
+that span, and one click applies to every sentence sharing the span. Progress persists in
+`localStorage`; export emits only confirmed rows. `annotation/selftest.js` runs the page's real
+code in a stubbed DOM and asserts the invariants, including that rejecting every span reproduces
+the base segmentation on all 36 rows.
+
+Regenerate and re-check after re-harvesting:
 
 ```powershell
-python tools\eval_hmm_real.py
-python tools\check_hmm_quality.py
+python ..\Nexaloid\tools\hmm_review_sheet.py      # rank spans by corpus evidence, rebuild template
+python tools\make_annotator.py                   # rebuild annotation/data.js
+python tools\check_gold_file.py                  # validate a saved gold file, recover verdicts
+python ..\Nexaloid\tools\hmm_runtime_baseline.py --cases ..\NexaloidHMM\data\tasks\unk_hmm\eval_real.tsv --scores -14 --out data\releases\hmm\runtime_real_baseline.json
+python tools\export_nxhmm.py
+python tools\check_nxhmm.py                      # prints REGRESSION while the plugin trails base
 ```
 
-While `eval_real.tsv` has no labeled rows both report `skipped` and pass. As soon as it does,
-`check_hmm_quality.py` enforces a `0.90` real-text token F1 floor. On a two-line probe the real
-set's lexicon overlap was 58.3% against the WordHub heldout's 98.3%, which is precisely why the
-new set is required before `max_unknown_len` can move.
+`tools/check_gold_file.py` validates a returned annotation before anything scores it: it checks
+each gold line reconstructs its source text, reports how many rows equal `base`, how many equal
+`plugin`, how many are genuinely custom, and recovers the per-span accept/reject verdicts so the
+decision behind the labels is visible instead of buried in tokens.
+
+`labeled_cases` deliberately refuses rows that cannot reconstruct their text. A source sentence
+containing a literal space cannot be expressed in `text<TAB>word word` at all, and because every
+metric here derives offsets by accumulating token lengths, one lost space would shift every
+following span and corrupt the whole score rather than the single row. 2 of the 36 annotated rows
+were dropped for exactly that reason.
+
 
 

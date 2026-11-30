@@ -59,6 +59,12 @@ def main() -> int:
         help='Measured runtime numbers to embed as manifest["runtime_plugin_baseline"].',
     )
     parser.add_argument(
+        "--runtime-real-baseline",
+        type=Path,
+        default=hmm_params.REAL_BASELINE,
+        help='Human-labeled real-text runtime numbers to embed as manifest["runtime_real_baseline"].',
+    )
+    parser.add_argument(
         "--allow-missing-runtime-baseline",
         action="store_true",
         help="Export without runtime numbers (CI without a sibling Nexaloid checkout).",
@@ -172,6 +178,17 @@ def main() -> int:
             f"missing {baseline_path}; run Nexaloid/tools/hmm_runtime_baseline.py first "
             "or pass --allow-missing-runtime-baseline"
         )
+
+    # Human-labeled real text, measured against the real plugin. This is the only number
+    # here that is not dictionary-derived, and it currently says the plugin is a net
+    # regression, so it belongs in the release metadata rather than in a commit message.
+    if args.runtime_real_baseline.exists():
+        manifest["runtime_real_baseline"] = json.loads(
+            args.runtime_real_baseline.read_text(encoding="utf-8")
+        )
+    else:
+        manifest.pop("runtime_real_baseline", None)
+        print(f"runtime_real_baseline\tskipped\t{args.runtime_real_baseline} not found")
 
     args.manifest.write_text(json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n")
 

@@ -188,6 +188,30 @@ def main() -> int:
             f"\tfully_covered_cases={coverage['cases_fully_covered']}/{coverage['cases_total']}"
         )
 
+    real = manifest.get("runtime_real_baseline")
+    if real:
+        assert real["eval_sha256"] == hashlib.sha256(hmm_params.REAL_EVAL.read_bytes()).hexdigest(), (
+            "real-text baseline is stale: eval_real.tsv changed since it was measured"
+        )
+        assert real["artifact_sha256"] == digest, "real-text baseline used a different artifact"
+        rt, rb = real["runtime"], real["without_plugin"]
+        marginal = real["channel_attribution"]["hmm_marginal_token_f1"]
+        print(
+            f"real_text_gold\t{rt['exact']}/{rt['total']}\ttoken_f1={rt['token_f1']:.4f}"
+            f"\tbase_only={rb['exact']}/{rb['total']}\ttoken_f1={rb['token_f1']:.4f}"
+            f"\thmm_marginal={marginal:+.4f}"
+        )
+        if rt["token_f1"] < rb["token_f1"]:
+            # Not fatal: failing the release over a known-open modelling problem would just
+            # train people to bypass the gate. It is printed loudly, and the real-text
+            # ratchet in check_hmm_quality.py is what protects against getting worse.
+            print(
+                "REGRESSION\tthe HMM plugin is worse than the base dictionary alone on "
+                "human-labeled real text; see README before quoting any HMM accuracy number"
+            )
+        if real.get("lexicon_dropout"):
+            print("note\treal-text channel attribution also recorded in runtime_real_baseline")
+
     if args.plugin_source.exists():
         defaults = plugin_defaults(args.plugin_source)
         for key in ("hmm_score", "lexicon_score", "abi_version", "plugin_version"):

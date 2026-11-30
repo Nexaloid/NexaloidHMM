@@ -38,10 +38,15 @@ def labeled_cases(path: Path) -> list[tuple[str, list[str]]]:
 
     Rows whose gold still carries an ``[auto:...]`` marker are skipped: those are the tool's
     suggestions, not human decisions, and must not count as labels until confirmed.
+
+    Rows that do not reconstruct their source text are skipped and counted, so a malformed or
+    space-bearing annotation degrades the sample size rather than silently shifting every span
+    offset in the score.
     """
     if not path.exists():
         return []
     cases = []
+    dropped = 0
     # utf-8-sig: a person labeling this file on Windows will very likely save it with a
     # BOM, which would silently corrupt the first sentence and skew the whole gate.
     for raw in path.read_text(encoding="utf-8-sig").splitlines():
@@ -60,10 +65,22 @@ def labeled_cases(path: Path) -> list[tuple[str, list[str]]]:
             continue  # malformed or unreviewed row
         if not gold or "[auto:" in gold:
             continue  # unlabeled or merely auto-suggested: never treat as truth
-        gold = gold.split("[auto:")[0].strip()
-        if not gold:
+        tokens = gold.split("[auto:")[0].split()
+        if not tokens:
             continue
-        cases.append((parts[0], gold.split()))
+        # Skip rows that cannot reconstruct their source text. `text<TAB>word word` cannot
+        # represent a text containing a literal space, and every metric here derives character
+        # offsets by accumulating token lengths, so one lost space shifts all later spans and
+        # corrupts the whole score rather than just that row.
+        if "".join(tokens) != parts[0]:
+            dropped += 1
+            continue
+        cases.append((parts[0], tokens))
+    if dropped:
+        print(
+            f"dropped_unrepresentable_rows\t{dropped}\t"
+            "(gold does not reconstruct the text; usually a literal space in the source)"
+        )
     return cases
 
 
