@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>HMM 真实文本标注</title>
+<style>
+  :root {
+    --bg: #10141a; --panel: #171d26; --panel2: #1e2632; --line: #2b3543;
+    --fg: #dce3ec; --dim: #8797ab; --ok: #2f9e6b; --bad: #c9553f; --warn: #c9903f;
+    --accent: #4a90d9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 10; background: rgba(16,20,26,.96);
+    border-bottom: 1px solid var(--line); padding: 12px 20px; backdrop-filter: blur(6px); }
+  h1 { margin: 0 0 8px; font-size: 17px; font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tabs { display: flex; gap: 6px; }
+  .tab { background: var(--panel); border: 1px solid var(--line); color: var(--dim);
+    padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  .tab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .meter { flex: 1 1 180px; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .2s; }
+  button.act { background: var(--panel2); border: 1px solid var(--line); color: var(--fg);
+    padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+  button.act:hover { border-color: var(--accent); }
+  main { padding: 16px 20px 80px; max-width: 1180px; margin: 0 auto; }
+  .hint { color: var(--dim); font-size: 13px; margin: 0 0 14px; }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 4px; padding: 0 5px; font: 12px ui-monospace, Consolas, monospace; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; margin-bottom: 10px; }
+  .card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .txt { font-size: 17px; letter-spacing: .2px; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .lab { color: var(--dim); font-size: 12px; min-width: 52px; }
+  .tok { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px;
+    padding: 2px 7px; font-size: 15px; white-space: nowrap; }
+  .tok.base { color: var(--dim); }
+  .tok.disputed { cursor: pointer; border-width: 1px; font-weight: 600; user-select: none; }
+  .tok.disputed:hover { outline: 1px solid var(--fg); }
+  .tok.u-undecided { border-color: var(--warn); color: #f0c98a; background: #2a2418; }
+  .tok.u-accept { border-color: var(--ok); color: #8fe0b8; background: #16301f; }
+  .tok.u-reject { border-color: var(--bad); color: #f0a48f; background: #311a15; text-decoration: line-through; }
+  .gold { font-size: 15px; color: #b9c6d6; }
+  .gold .new { color: #8fe0b8; }
+  .meta { color: var(--dim); font-size: 12px; margin-left: auto; }
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip { font-size: 11.5px; color: var(--dim); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+  input.edit { flex: 1 1 320px; background: var(--panel2); border: 1px solid var(--line);
+    color: var(--fg); border-radius: 5px; padding: 5px 8px; font: 14px "Microsoft YaHei", sans-serif; }
+  textarea { width: 100%; min-height: 320px; background: var(--panel2); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 10px;
+    font: 12.5px/1.55 ui-monospace, Consolas, monospace; white-space: pre; }
+  .spanline { display: flex; gap: 10px; align-items: center; padding: 7px 0;
+    border-bottom: 1px dashed var(--line); }
+  .spanline:last-child { border-bottom: 0; }
+  .spanline .w { min-width: 78px; font-size: 17px; font-weight: 600; }
+  .badge { font-size: 11.5px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); }
+  .badge.accept { color: #8fe0b8; border-color: var(--ok); }
+  .badge.reject { color: #f0a48f; border-color: var(--bad); }
+  .b { padding: 3px 10px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--fg); cursor: pointer; font-size: 14px; }
+  .b.on-accept { background: #16301f; border-color: var(--ok); color: #8fe0b8; }
+  .b.on-reject { background: #311a15; border-color: var(--bad); color: #f0a48f; }
+  .grow { flex: 1; }
+  .done { opacity: .45; }
+  .sec { margin: 22px 0 10px; font-size: 15px; font-weight: 600; color: var(--dim);
+    text-transform: none; letter-spacing: .3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HMM 真实文本标注 <span class="meta" id="gen"></span></h1>
+  <div class="bar">
+    <div class="tabs">
+      <div class="tab on" data-view="span">词级决策 <b id="c-span"></b></div>
+      <div class="tab" data-view="sentence">句级复核 <b id="c-sent"></b></div>
+      <div class="tab" data-view="auto">强证据批量 <b id="c-auto"></b></div>
+      <div class="tab" data-view="export">导出</div>
+    </div>
+    <div class="meter"><i id="meter"></i></div>
+    <span class="meta" id="progress"></span>
+    <button class="act" id="btn-reset">清空</button>
+  </div>
+</header>
+<main>
+  <p class="hint" id="hint"></p>
+  <div id="app"></div>
+</main>
+<script src="data.js"></script>
+<script>
+const D = window.HMM_DATA;
+const KEY = "hmm-annotate-v1";
+let state = JSON.parse(localStorage.getItem(KEY) || "{}");
+state.spans = state.spans || {};          // span -> "accept" | "reject"
+state.rows = state.rows || {};           // rowId -> custom gold string
+state.auto = state.auto || {};           // rowId -> true (confirmed)
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+const manual = D.rows.filter(r => r.suggestion === "manual");
+const strong = D.rows.filter(r => r.suggestion !== "manual");
+const spanIndex = new Map();             // span -> [rows]
+for (const row of manual) for (const s of row.spans) {
+  if (!spanIndex.has(s.span)) spanIndex.set(s.span, []);
+  spanIndex.get(s.span).push(row);
+}
+const manualSpans = [...spanIndex.keys()].sort(
+  (a, b) => spanIndex.get(b).length - spanIndex.get(a).length ||
+            num(evidence(b).tweight) - num(evidence(a).tweight));
+function evidence(span) { return D.evidence[span] || { channel: "?", freq: "?", tweight: "?" }; }
+// A rejected span is split back into the base-dictionary tokens that sat underneath it.
+// Decisions are span-level, so every occurrence of a repeated span (实货 appears twice in one
+// sentence) gets the same verdict; only a custom whole-sentence override bypasses this.
+function num(v) { const n = parseFloat(v); return Number.isFinite(n) ? n : -1e9; }
+
+function goldFor(row) {
+  const custom = state.rows[row.id];
+  if (custom && custom.trim()) {
+    return { tokens: custom.trim().split(/\s+/), custom: true, pending: [] };
+  }
+  const disputed = new Set(row.spans.map(s => s.span));
+  const components = {};
+  for (const s of row.spans) if (!components[s.span]) components[s.span] = s.components;
+  const out = [], pending = new Set();
+  for (const token of row.plugin) {
+    if (!disputed.has(token)) { out.push(token); continue; }
+    const verdict = state.spans[token];
+    if (verdict === "reject") out.push(...(components[token].length ? components[token] : [token]));
+    else {
+      out.push(token);
+      if (verdict !== "accept") pending.add(token);
+    }
+  }
+  return { tokens: out, custom: false, pending: [...pending] };
+}
+
+function decidedSpanCount() { return manualSpans.filter(s => state.spans[s]).length; }
+function confirmedRowCount() {
+  let n = 0;
+  for (const row of manual) {
+    const g = goldFor(row);
+    if (g.custom || !g.pending.length) n++;
+  }
+  for (const row of strong) if (state.auto[row.id]) n++;
+  return n;
+}
+function totalTargets() { return manual.length + strong.length; }
+
+let view = "span";
+const app = document.getElementById("app");
+
+function tokenChip(row, token, disputed) {
+  const cls = disputed ? "tok disputed u-" + (state.spans[token] || "undecided") : "tok";
+  const e = disputed ? evidence(token) : null;
+  const title = e ? `${e.channel} · freq ${e.freq} · t ${e.tweight} · 影响 ${spanIndex.get(token)?.length || 0} 句（点击切换）` : "";
+  const span = document.createElement("span");
+  span.className = cls; span.textContent = token; span.title = title;
+  if (disputed) span.onclick = () => {
+    const next = state.spans[token] === "accept" ? "reject" : (state.spans[token] === "reject" ? null : "accept");
+    if (next) state.spans[token] = next; else delete state.spans[token];
+    save(); render();
+  };
+  return span;
+}
+
+function render() {
+  document.getElementById("gen").textContent = "生成于 " + D.generated;
+  document.getElementById("c-span").textContent = `(${manualSpans.length})`;
+  document.getElementById("c-sent").textContent = `(${manual.length})`;
+  document.getElementById("c-auto").textContent = `(${strong.length})`;
+  const done = confirmedRowCount(), total = totalTargets();
+  document.getElementById("progress").textContent = `已确认 ${done}/${total} 句 · 词级 ${decidedSpanCount()}/${manualSpans.length}`;
+  document.getElementById("meter").style.width = (100 * done / total) + "%";
+  document.getElementById("hint").innerHTML = {
+    span: "点词切换 <kbd>接受合并</kbd> / <kbd>拒绝</kbd> / <kbd>未定</kbd>；一个词的决策会同时作用到所有含它的句子。<kbd>1</kbd> 接受、<kbd>2</kbd> 拒绝、<kbd>3</kbd> 清除当前高亮词。",
+    sentence: "上方灰色为基础词典切分，下方为插件切分；带色块的可点击词即争议词。整句想手工改写在“自定义”里输入（空格分隔），它会覆盖词级决策。",
+    auto: "这些行的语料证据一侧倒，已预填建议但<b>默认不算金标</b>——需要你显式确认。可逐行确认，也可点“全部确认”。",
+    export: "下面是可保存为 <code>NexaloidHMM/data/tasks/unk_hmm/eval_real.tsv</code> 的内容；只包含你已确认的行。",
+  }[view];
+  app.innerHTML = "";
+  if (view === "span") renderSpan();
+  else if (view === "sentence") renderSentence();
+  else if (view === "auto") renderAuto();
+  else renderExport();
+}
+
+function renderSpan() {
+  const groups = { pending: [], accept: [], reject: [] };
+  for (const span of manualSpans) groups[state.spans[span] || "pending"].push(span);
+  for (const [title, list] of [["待决策", groups.pending], ["已接受", groups.accept], ["已拒绝", groups.reject]]) {
+    if (!list.length) continue;
+    const h = document.createElement("div"); h.className = "sec";
+    h.textContent = `${title} (${list.length})`; app.appendChild(h);
+    for (const span of list) {
+      const e = evidence(span), rows = spanIndex.get(span);
+      const line = document.createElement("div"); line.className = "spanline";
+      line.dataset.span = span;
+      const w = document.createElement("div"); w.className = "w"; w.textContent = span; line.appendChild(w);
+      const chips = document.createElement("div"); chips.className = "chips"; chips.innerHTML =
+        `<span class="chip">${e.channel === "hmm" ? "BMES通道" : "词典通道"}</span>` +
+        `<span class="chip">freq ${e.freq}</span><span class="chip">t ${e.tweight}</span>` +
+        `<span class="chip">${rows.length} 句</span>` +
+        `<span class="chip">原切分 ${rows[0].spans.find(s => s.span === span).components.join("/") || "-"}</span>`;
+      line.appendChild(chips);
+      line.appendChild(document.createElement("span")).className = "grow";
+      for (const [kind, text] of [["accept", "接受"], ["reject", "拒绝"]]) {
+        const b = document.createElement("button");
+        b.className = "b" + (state.spans[span] === kind ? " on-" + kind : "");
+        b.textContent = text;
+        b.onclick = () => {
+          if (state.spans[span] === kind) delete state.spans[span]; else state.spans[span] = kind;
+          save(); render(); focusSpan(span);
+        };
+        line.appendChild(b);
+      }
+      const view2 = document.createElement("button"); view2.className = "b"; view2.textContent = "看句子";
+      view2.onclick = () => { view = "sentence"; filterSpan = span; syncTabs(); render(); };
+      line.appendChild(view2);
+      app.appendChild(line);
+    }
+  }
+}
+let filterSpan = null;
+function focusSpan(span) {
+  const el = app.querySelector(`.spanline[data-span="${CSS.escape(span)}"]`);
+  if (el) el.classList.add("sel");
+}
+
+function renderSentence() {
+  const rows = filterSpan ? manual.filter(r => r.spans.some(s => s.span === filterSpan)) : manual;
+  if (filterSpan) {
+    const bar = document.createElement("div"); bar.className = "hint";
+    bar.append(`已筛选含「${filterSpan}」的 ${rows.length} 句　`);
+    const clear = document.createElement("button"); clear.className = "act"; clear.textContent = "显示全部";
+    clear.onclick = () => { filterSpan = null; render(); };
+    bar.appendChild(clear);
+    app.appendChild(bar);
+  }
+  for (const row of rows) {
+    const g = goldFor(row);
+    const card = document.createElement("div"); card.className = "card";
+    const t = document.createElement("div"); t.className = "txt"; t.textContent = row.text; card.appendChild(t);
+
+    const rb = document.createElement("div"); rb.className = "row";
+    rb.appendChild(Object.assign(document.createElement("span"), { className: "lab", textContent: "base" }));
+    for (const token of row.base) rb.appendChild(Object.assign(document.createElement("span"), { className: "tok base", textContent: token }));
+    card.appendChild(rb);
+
+    const rp = document.createElement("div"); rp.className = "row";
+    rp.appendChild(Object.assign(document.createElement("span"), { className: "lab", textContent: "plugin" }));
+    const bases = new Set(row.base);
+    for (const token of row.plugin) {
+      rp.appendChild(tokenChip(row, token, !bases.has(token) && token.length >= 2));
+    }
+    if (g.pending.length) {
+      const badge = document.createElement("span"); badge.className = "badge";
+      badge.textContent = `待决策 ${g.pending.length}`; rp.appendChild(badge);
+    }
+    card.appendChild(rp);
+
+    const rg = document.createElement("div"); rg.className = "row";
+    rg.appendChild(Object.assign(document.createElement("span"), { className: "lab", textContent: "gold" }));
+    const gold = document.createElement("span"); gold.className = "gold";
+    const pluginSet = new Set(row.plugin);
+    for (const token of g.tokens) {
+      const s = document.createElement("span");
+      s.className = "tok" + (pluginSet.has(token) && !row.base.includes(token) ? " new" : "");
+      s.textContent = token; gold.appendChild(s); gold.appendChild(document.createTextNode(" "));
+    }
+    card.appendChild(rg); rg.appendChild(gold);
+
+    const re = document.createElement("div"); re.className = "row";
+    re.appendChild(Object.assign(document.createElement("span"), { className: "lab", textContent: "自定义" }));
+    const input = document.createElement("input"); input.className = "edit";
+    input.placeholder = g.custom ? state.rows[row.id] : "留空即按词级决策；要手工改写请输入空格分词";
+    if (g.custom) input.value = state.rows[row.id];
+    input.onchange = () => {
+      const v = input.value.trim();
+      if (v) state.rows[row.id] = v; else delete state.rows[row.id];
+      save(); render();
+    };
+    re.appendChild(input);
+    if (g.custom) {
+      const clear = document.createElement("button"); clear.className = "b"; clear.textContent = "清除自定义";
+      clear.onclick = () => { delete state.rows[row.id]; save(); render(); };
+      re.appendChild(clear);
+    }
+    const meta = document.createElement("span"); meta.className = "meta";
+    meta.textContent = g.custom ? "手工" : (g.pending.length ? "未完成" : "已定");
+    re.appendChild(meta);
+    card.appendChild(re);
+    app.appendChild(card);
+  }
+}
+
+function renderAuto() {
+  const bar = document.createElement("div"); bar.className = "row";
+  const all = document.createElement("button"); all.className = "act";
+  all.textContent = `全部确认 (${strong.length})`;
+  all.onclick = () => { for (const row of strong) state.auto[row.id] = true; save(); render(); };
+  const none = document.createElement("button"); none.className = "act"; none.textContent = "全部取消";
+  none.onclick = () => { for (const row of strong) delete state.auto[row.id]; save(); render(); };
+  bar.append(all, none); app.appendChild(bar);
+
+  for (const row of strong) {
+    const card = document.createElement("div"); card.className = "card" + (state.auto[row.id] ? " done" : "");
+    const t = document.createElement("div"); t.className = "txt"; t.textContent = row.text; card.appendChild(t);
+    const r = document.createElement("div"); r.className = "row";
+    r.appendChild(Object.assign(document.createElement("span"), { className: "badge " + (row.autoTag === "accept" ? "accept" : "reject"),
+      textContent: row.autoTag === "accept" ? "建议接受合并" : "建议回退基础" }));
+    const gold = document.createElement("span"); gold.className = "gold"; gold.textContent = row.autoGold.join ? row.autoGold.join(" ") : row.autoGold;
+    r.appendChild(gold); app.appendChild(card); card.appendChild(r);
+    const btn = document.createElement("button"); btn.className = "b" + (state.auto[row.id] ? " on-accept" : "");
+    btn.textContent = state.auto[row.id] ? "已确认" : "确认此行";
+    btn.onclick = () => { if (state.auto[row.id]) delete state.auto[row.id]; else state.auto[row.id] = true; save(); render(); };
+    r.appendChild(btn);
+  }
+}
+
+function tsv() {
+  const lines = [];
+  for (const row of manual) {
+    const g = goldFor(row);
+    if (g.custom || !g.pending.length) lines.push(`${row.text}\t${g.tokens.join(" ")}`);
+  }
+  for (const row of strong) if (state.auto[row.id]) lines.push(`${row.text}\t${row.autoGold}`);
+  return lines.join("\n") + (lines.length ? "\n" : "");
+}
+
+function renderExport() {
+  const text = tsv();
+  const rows = text ? text.trim().split("\n").length : 0;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<div class="row" style="margin-bottom:10px">
+      <span class="lab">已确认 ${rows} 行</span>
+      <button class="act" id="dl">下载 eval_real.tsv</button>
+      <button class="act" id="cp">复制到剪贴板</button>
+      <button class="act" id="dj">导出决策 JSON（可续标 / 回灌）</button>
+      <span class="meta">保存路径：NexaloidHMM/data/tasks/unk_hmm/eval_real.tsv</span></div>`;
+  app.appendChild(wrap);
+  const ta = document.createElement("textarea"); ta.value = text; app.appendChild(ta);
+  document.getElementById("dl").onclick = () => download("eval_real.tsv", text);
+  document.getElementById("cp").onclick = async (e) => {
+    await navigator.clipboard.writeText(text); e.target.textContent = "已复制"; };
+  document.getElementById("dj").onclick = () =>
+    download("hmm_decisions.json", JSON.stringify({ spans: state.spans, rows: state.rows, auto: state.auto }, null, 1));
+}
+
+function download(name, content) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+
+function syncTabs() { for (const el of document.querySelectorAll(".tab")) el.classList.toggle("on", el.dataset.view === view); }
+document.querySelectorAll(".tab").forEach(el => el.onclick = () => { view = el.dataset.view; if (view !== "sentence") filterSpan = null; syncTabs(); render(); });
+document.getElementById("btn-reset").onclick = () => { if (confirm("清空全部本地决策？")) { localStorage.removeItem(KEY); state = { spans: {}, rows: {}, auto: {} }; render(); } };
+document.addEventListener("keydown", (e) => {
+  if (view !== "span" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  const sel = app.querySelector(".spanline.sel");
+  const span = sel ? sel.dataset.span : manualSpans.find(s => !state.spans[s]);
+  if (!span) return;
+  if (e.key === "1") { state.spans[span] = "accept"; save(); render(); focusSpan(span); }
+  else if (e.key === "2") { state.spans[span] = "reject"; save(); render(); focusSpan(span); }
+  else if (e.key === "3") { delete state.spans[span]; save(); render(); focusSpan(span); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const list = [...app.querySelectorAll(".spanline")];
+    let i = list.findIndex(x => x.classList.contains("sel"));
+    i = e.key === "ArrowDown" ? Math.min(list.length - 1, i + 1) : Math.max(0, i - 1);
+    list.forEach(x => x.classList.remove("sel"));
+    if (list[i]) { list[i].classList.add("sel"); list[i].scrollIntoView({ block: "nearest" }); }
+  }
+});
+if (!document.getElementById("app")) throw new Error("data.js missing");
+render();
+</script>
+</body>
+</html>
