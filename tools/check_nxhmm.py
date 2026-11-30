@@ -18,17 +18,23 @@ SCORES_SIZE = (4 + 16 + 4) * 8
 EMISSION_SIZE = struct.calcsize("<I4d")
 
 
-def plugin_defaults(source: Path) -> dict[str, float]:
+def plugin_defaults(source: Path) -> dict[str, object]:
     """Read the compiled-in runtime defaults out of the Zig plugin source."""
     text = source.read_text(encoding="utf-8")
-    found: dict[str, float] = {}
+    found: dict[str, object] = {}
     for name in ("hmm_score", "lexicon_score"):
         match = re.search(rf"const default_{name}: f32 = (-?[\d.]+);", text)
         if match is None:
             raise SystemExit(f"check failed: default_{name} not found in {source}")
         found[name] = float(match.group(1))
     abi = re.search(r"const abi_version = (\d+);", text)
-    found["abi_version"] = float(abi.group(1)) if abi else -1.0
+    if abi is None:
+        raise SystemExit(f"check failed: abi_version not found in {source}")
+    found["abi_version"] = int(abi.group(1))
+    version = re.search(r'const plugin_version = "([\d.]+)";', text)
+    if version is None:
+        raise SystemExit(f"check failed: plugin_version not found in {source}")
+    found["plugin_version"] = version.group(1)
     return found
 
 
@@ -167,13 +173,14 @@ def main() -> int:
 
     if args.plugin_source.exists():
         defaults = plugin_defaults(args.plugin_source)
-        assert defaults["hmm_score"] == hmm_params.RUNTIME["hmm_score"], (
-            f"plugin default_hmm_score {defaults['hmm_score']} != {hmm_params.RUNTIME['hmm_score']}"
+        for key in ("hmm_score", "lexicon_score", "abi_version", "plugin_version"):
+            assert defaults[key] == hmm_params.RUNTIME[key], (
+                f"plugin {key} {defaults[key]!r} != manifest runtime {hmm_params.RUNTIME[key]!r}"
+            )
+        print(
+            f"plugin_defaults\thmm_score={defaults['hmm_score']}\tlexicon_score={defaults['lexicon_score']}"
+            f"\tabi_version={defaults['abi_version']}\tplugin_version={defaults['plugin_version']}"
         )
-        assert defaults["lexicon_score"] == hmm_params.RUNTIME["lexicon_score"], (
-            f"plugin default_lexicon_score {defaults['lexicon_score']} != {hmm_params.RUNTIME['lexicon_score']}"
-        )
-        print(f"plugin_defaults\thmm_score={defaults['hmm_score']}\tlexicon_score={defaults['lexicon_score']}\tabi_version={int(defaults['abi_version'])}")
     else:
         print(f"plugin_defaults\tskipped\t{args.plugin_source} not found")
 

@@ -28,9 +28,13 @@ DECODER = {
 # lattice bonus/penalty above: the plugin injects candidates and the core Viterbi
 # decides, so the runtime has a different (weaker) decoding strategy than the
 # Python quality-gate lattice. Keep both sets explicit; never conflate them.
+# abi_version and plugin_version identify the binary these numbers describe;
+# check_nxhmm.py re-reads both from the plugin source and fails on a mismatch.
 RUNTIME = {
     "hmm_score": -14.0,
     "lexicon_score": -5.0,
+    "abi_version": 2,
+    "plugin_version": "0.3.0",
 }
 
 GATES = {
