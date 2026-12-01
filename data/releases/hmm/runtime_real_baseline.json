@@ -23,7 +23,7 @@
       "total": 36
     }
   },
-  "core_version": "0.1.37",
+  "core_version": "1.0.0",
   "decoder": "nexaloid_plugin_hmm_lattice CandidateProvider (runtime)",
   "eval_sha256": "78d96157c4db3817e77f95131ac8a03129afc9895169cb9b225aae3f5c3beb69",
   "generated": "2026-12-01",
