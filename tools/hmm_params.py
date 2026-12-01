@@ -34,7 +34,7 @@ RUNTIME = {
     "hmm_score": -14.0,
     "lexicon_score": -5.0,
     "abi_version": 2,
-    "plugin_version": "0.3.0",
+    "plugin_version": "2026.12.01",
 }
 
 GATES = {

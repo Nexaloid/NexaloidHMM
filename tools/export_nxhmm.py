@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import struct
@@ -122,6 +123,8 @@ def main() -> int:
     manifest.update(
         {
             "schema": "nexaloid.hmm_manifest.v1",
+        # Production date; the artifact identity is its content hash.
+        "released": datetime.date.today().isoformat(),
             # Derived from the artifact, not inherited from a previous manifest, so a
             # renamed export cannot keep advertising the old name.
             "name": args.out.stem,
