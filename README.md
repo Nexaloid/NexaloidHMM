@@ -208,17 +208,17 @@ The concrete fixes this points at, in the order the evidence suggests:
 `Nexaloid/tools/hmm_real_text_harvest.py` samples real review sentences (jd + dianping, 36 336
 after filtering, 400 sampled) and writes two assets under `data/tasks/unk_hmm/real_text_harvest/`:
 
-- `auto_consistent.tsv` — 291 sentences where the base dictionary and the HMM-loaded tokenizer
+- `auto_consistent.tsv` — 334 sentences where the base dictionary and the HMM-loaded tokenizer
   agree. Usable as a real-text regression floor immediately, with no annotation.
-- `review_pending.tsv` — 109 sentences (27.25 %) where the plugin changed the segmentation, each
+- `review_pending.tsv` — 66 sentences (16.5 %) where the plugin changed the segmentation, each
   novel span attributed to `lexicon` or `hmm`. This is the human labeling queue.
 
 It deliberately does not invent gold labels. The queue already separates genuine wins
-(`太差`, `穿上`, `薄款`, `货到`) from over-merges (`号国`), which is what `max_unknown_len` tuning
+(`太差`, `穿上`, `货到`) from over-merges (`号国`), which is what `max_unknown_len` tuning
 needs before it can move.
 
 `Nexaloid/tools/hmm_real_text_agreement.py`, registered in the Python regression suite, locks the
-291 agreement lines in: if the plugin starts changing real prose it previously left alone, that
+334 agreement lines in: if the plugin starts changing real prose it previously left alone, that
 gate fails today, before anyone labels anything.
 
 ### Labeling workflow (done 2026-11-30, 36 rows in `eval_real.tsv`)
