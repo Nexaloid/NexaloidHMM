@@ -4,6 +4,8 @@ BMES HMM training data, evaluation tools, release artifact, and optional Nexaloi
 
 This repository is intentionally small. Runtime bindings, package publishing, and the main tokenizer core stay in `Nexaloid`.
 
+**English** · [中文](README.zh-CN.md)
+
 ## Layout
 
 ```text
